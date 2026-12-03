@@ -160,7 +160,8 @@ def test_mof_parser_requires_header() -> None:
 def test_treasury_par_curve(client: FixtureClient, store: RawStore, settings: Settings) -> None:
     treasury.fetch_par_curve(client, store, settings.treasury, START, END)
     wide = store.load_wide("treasury", "par_curve")
-    # Recorded row 11/02/2026 of the Treasury 2026 file (fixture 25c8b50fb37d5875).
+    # Recorded row 11/02/2026 of the Treasury 2026 archive file (fixture 0d7365c732206fdd;
+    # identical on all 216 dates of the earlier recording 25c8b50fb37d5875, ADR-029).
     assert wide.loc["2026-11-02", "2M"] == 4.16
     assert wide.loc["2026-11-02", "10Y"] == 4.91
     assert wide.index.min() == pd.Timestamp(START) and wide.index.max() == pd.Timestamp(END)

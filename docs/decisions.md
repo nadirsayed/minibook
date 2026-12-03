@@ -540,3 +540,23 @@ below k. VaR99 74,139 / ES97.5 70,730 with it, 70,872 / 68,912 without it.
 **Limitations.** The all-ratings curve shares the ECB's fitting method, so a common fitting
 error is invisible to this check. The real fix is a EUR swap curve (ESTR/EURIBOR); the AAA
 government curve is a proxy for it (README limitations, roadmap).
+
+## ADR-029: Treasury par-curve endpoint moved (2026-12-03)
+
+**Context.** Scheduled run #16 (3 Dec 2026) failed: the yearly CSV endpoint
+`daily-treasury-rates.csv/{year}/all?type=daily_treasury_yield_curve&...` now returns
+HTTP 404 from home.treasury.gov itself (not the proxy). The TextView page was redesigned;
+its "Download CSV" button is built by the page script (`dfu-textview`, read 2026-12-03) from
+`daily-treasury-rate-archives/par-yield-curve-rates-{year}.csv`.
+
+**Decision.** Fetch that archive file, one per calendar year, with no query parameters.
+Same provider, same dataset, same terms (U.S. government work, public domain); robots.txt
+is `Allow: /` (checked 2026-12-03). Header and format are unchanged. The re-recorded test
+fixture (`0d7365c732206fdd`) has the same columns and identical values on all 216 dates of
+the earlier recording (`25c8b50fb37d5875`, 2 Jan to 10 Nov 2026), which was removed with
+its dead URL.
+
+**Consequence.** The ≤ 3-day staleness rule worked as designed: run #16 built 27 and
+30 Nov with a logged forward-fill of the USD curve, then stopped at 1 Dec (latest Treasury
+observation 4 days old) and committed nothing. The next run refetches the real 30 Nov to
+2 Dec rows, so no report uses filled USD data.

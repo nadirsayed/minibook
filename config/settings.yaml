@@ -41,8 +41,11 @@ ecb:
 
 treasury:
   # Primary USD source (ADR-012): U.S. Treasury Daily Par Yield Curve Rates (public domain).
-  url_template: https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/{year}/all
-  params: {type: daily_treasury_yield_curve, page: "", _format: csv}
+  # Yearly archive file. The former endpoint (daily-treasury-rates.csv/{year}/all with query
+  # parameters) returns HTTP 404 since the site redesign of late Nov 2026; the TextView page's
+  # own "Download CSV" now builds this path (dfu-textview script, read 2026-12-03).
+  url_template: https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rate-archives/par-yield-curve-rates-{year}.csv
+  params: {}
   # Tenor label -> CSV column. Only tenors present in every year since 2023 (the 1.5M
   # column started in 2025), so the USD pillars, and the VaR risk factors, never change.
   columns: {1M: "1 Mo", 2M: "2 Mo", 3M: "3 Mo", 4M: "4 Mo", 6M: "6 Mo", 1Y: "1 Yr",

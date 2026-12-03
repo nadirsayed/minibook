@@ -156,6 +156,21 @@ Resume point for a new session. Updated after each milestone. Standing rules: CL
   and published 13 Nov; #5-#7 followed daily. Reading (a) is refuted; the data fit GitHub's
   documented rule (the schedule's actor is the last editor of the cron line) plus long
   delays. The zero runs on 13 Nov daytime remain unexplained (registration latency?).
+- **Check of 2026-12-03 (Thu, 13:55 UTC).** Runs #8-#13 (20-27 Nov) each published one
+  report (19, 20, 23, 24, 25, 26 Nov), created 19:06-22:39 UTC. Then three problems:
+  1. **Very late runs skipped by the 13:00 Berlin lower bound.** #14 (Mon 30 Nov's cron)
+     started Tue 1 Dec 00:05 UTC (01:05 Berlin) and #15 Wed 2 Dec 09:02 UTC (10:02
+     Berlin): both logged "before the publishing window ... nothing to do", although the
+     ECB curves for 27 Nov (and for 30 Nov at #15) were already out. No run at all came
+     during Mon 30 Nov, Tue 1 Dec or Wed 2 Dec daytime. Owner decision needed (decision 24).
+  2. **Treasury endpoint moved (HTTP 404).** #16 (Thu 3 Dec 13:27 UTC) built 27 and 30 Nov
+     with a logged USD forward-fill, then stopped at 1 Dec with StaleDataError (latest
+     Treasury row 27 Nov, 4 days old). Fixed (ADR-029): new archive path, identical data.
+  3. **A failure later in a run discards the reports already built** (27 and 30 Nov were
+     built in #16 but not committed, because the job exits before the commit step).
+     Nothing wrong was published; to be raised with the owner.
+  Missing so far: 27 Nov, 30 Nov, 1 Dec, 2 Dec. The next run that passes the window check
+  produces them all in order (idempotent catch-up).
 - **Manual run, 2026-11-13 17:31 UTC** (workflow_dispatch, owner-approved, NOT the
   unattended proof): [run 43473649607](https://github.com/nadirsayed/minibook/actions/runs/43473649607)
   produced 2026-11-12 (`produced: ['2026-11-12']`, 5.6 s) and the bot committed it

@@ -5,16 +5,17 @@ of New York at about 3:30 PM ET each business day. Treasury fits a monotone conv
 through them. Bills enter "as bond equivalent yields" (Treasury Yield Curve Methodology
 page, read 2026-11-12). They are published the same evening, a business day before FRED.
 
-One CSV per calendar year: ``Date`` (MM/DD/YYYY) and one column per tenor (percent). New
-tenors appear over time (e.g. "1.5 Month" in 2025), so columns are mapped by name from
-settings and a configured column that is missing is an error.
+One CSV per calendar year (the ``daily-treasury-rate-archives`` file, ADR-029): ``Date``
+(MM/DD/YYYY) and one column per tenor (percent). New tenors appear over time (e.g. "1.5
+Month" in 2025), so columns are mapped by name from settings and a configured column that
+is missing is an error.
 
 Dataset ``treasury/par_curve``: ``series`` is the tenor label (``1M`` .. ``10Y``) and
 ``value`` the yield in percent.
 
 Terms: U.S. federal government work, public domain (17 U.S.C. §105). robots.txt places no
-restriction on this path (checked 2026-11-12). Citation: "Source: U.S. Department of the
-Treasury".
+restriction (``Allow: /``, checked 2026-11-12, and 2026-12-03 for the archive path).
+Citation: "Source: U.S. Department of the Treasury".
 """
 
 from __future__ import annotations
@@ -67,8 +68,7 @@ def fetch_par_curve(
     """Fetch the yearly files covering [start, end], archive them and store observations."""
     frames = []
     for year in range(start.year, end.year + 1):
-        params = {**settings.params, "field_tdr_date_value": str(year)}
-        result = client.get(settings.url_template.format(year=year), params)
+        result = client.get(settings.url_template.format(year=year), settings.params or None)
         obs = parse_par_curve(result.content, dict(settings.columns))
         obs = obs.loc[(obs["obs_date"] >= start) & (obs["obs_date"] <= end)]
         payload = store.save_payload(SOURCE, DATASET, result, f".{year}.csv")

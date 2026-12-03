@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Fixed
+- USD par curve: Treasury moved its yearly CSV (the old endpoint returns HTTP 404 since
+  late Nov 2026); fetch `daily-treasury-rate-archives/par-yield-curve-rates-{year}.csv`
+  instead. Test fixture re-recorded, identical values (ADR-029).
+
 ### Changed
 - Daily job: no upper bound on the publishing window (only runs before 13:00 Berlin are
   skipped), so cron runs that GitHub starts hours late still publish; the window is read in
