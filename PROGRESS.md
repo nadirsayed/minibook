@@ -171,6 +171,15 @@ Resume point for a new session. Updated after each milestone. Standing rules: CL
      Nothing wrong was published; to be raised with the owner.
   Missing so far: 27 Nov, 30 Nov, 1 Dec, 2 Dec. The next run that passes the window check
   produces them all in order (idempotent catch-up).
+- **Check of 2026-12-20 (Sun).** Since the Treasury fix (c4840e7), runs #17-#30 were all
+  cron-triggered and green; reports 27 Nov to 17 Dec are published (15 dates, no failure,
+  no breach, no quality flag, |unexplained| <= EUR 580, only scenario 2 Oct flagged,
+  backtest "insufficient observations (N = 32)"). The 27 Nov report carries the
+  Thanksgiving USD fill (26 Nov, US-FED holiday, age 1 day), as designed.
+  **Lateness:** 8 of the 14 runs started between 01:30 and 09:40 Berlin and were skipped by
+  the 13:00 lower bound although curves were out. Reports for 8-15 Dec were published only
+  on 16 Dec (up to 8 days late), 4 and 7 Dec on 8 Dec. Owner decision on removing the lower
+  bound (decision 24) is still open; the 3 Dec question was never answered.
 - **Manual run, 2026-11-13 17:31 UTC** (workflow_dispatch, owner-approved, NOT the
   unattended proof): [run 43473649607](https://github.com/nadirsayed/minibook/actions/runs/43473649607)
   produced 2026-11-12 (`produced: ['2026-11-12']`, 5.6 s) and the bot committed it
