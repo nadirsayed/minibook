@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [Unreleased]
 
+### Changed
+- Daily job: no time-of-day or weekday gate (ADR-030). GitHub starts cron runs 10-20 h
+  late, and the 13:00 Berlin lower bound skipped 9 runs since 30 Nov, delaying reports by
+  up to 8 days. Readiness is still the ECB curve for D. `--ignore-window` is now a no-op.
+
 ### Fixed
 - USD par curve: Treasury moved its yearly CSV (the old endpoint returns HTTP 404 since
   late Nov 2026); fetch `daily-treasury-rate-archives/par-yield-curve-rates-{year}.csv`

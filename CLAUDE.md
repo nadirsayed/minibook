@@ -104,6 +104,12 @@ Methodology choices and their justification are in `docs/decisions.md` (ADRs).
     rename or delete them without telling the owner first. (43ab7ea renamed them and broke
     an external link.)
 
+## Approved owner decisions (round 7, 2026-12-20)
+26. **No time gate (ADR-030; refines decisions 1 and 24).** The owner delegated the choice.
+    `minibook daily` acts whenever triggered: no 13:00 lower bound, no weekday check,
+    because GitHub starts cron runs 10–20 h late and the gate skipped them. Readiness is
+    the ECB curve for D (exit 75 until then). The cron line stays the owner's.
+
 ## Data rules (from the brief)
 - Keep raw payloads plus normalized parquet under `data/raw/`, with fetch timestamps.
 - Forward-fill at most 3 calendar days, logging observation date, age and reason; beyond

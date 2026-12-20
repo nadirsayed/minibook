@@ -1,11 +1,12 @@
 """Scheduled daily job: decide which reports are due, fetch, run, catch up (ADR-001/007).
 
-Triggered hourly on weekdays by GitHub Actions. Logic:
+Triggered twice an hour on weekdays by GitHub Actions. Logic:
 
-1. Before ``pipeline.window_start_local`` (Europe/Berlin, which absorbs CET/CEST) or on a
-   non-TARGET day: do nothing. There is no upper bound (ADR-027): GitHub can start a cron
-   run hours late, and a late run is harmless because nothing is redone and a day whose
-   ECB curve is missing exits 75.
+1. No time-of-day or weekday gate (ADR-030): GitHub starts cron runs up to 20 h late,
+   often at night or on the next calendar day, and a run at any time is harmless. A report
+   for D is produced only once the ECB curve for D is stored (step 4); a day is never
+   redone; the current session's equity bar is always dropped (ADR-003). "Today" is the
+   date in Europe/Berlin (``pipeline.timezone``), whatever the runner's timezone.
 2. Fetch market data incrementally.
 3. The due dates are every TARGET business day after the trade date and before today that
    has no output yet, oldest first.
@@ -49,11 +50,6 @@ def local_time(now: datetime, settings: Settings) -> datetime:
     return now.astimezone(ZoneInfo(settings.pipeline.timezone))
 
 
-def in_window(now: datetime, settings: Settings) -> bool:
-    """Return True from ``window_start_local`` (local time) on; there is no upper bound."""
-    return local_time(now, settings).time() >= settings.pipeline.window_start_local
-
-
 def due_dates(trade_date: date, today: date, out_root: Path) -> list[date]:
     """TARGET days in (trade_date, today) without an output directory, oldest first."""
     if today <= trade_date:
@@ -77,7 +73,6 @@ def daily(
     settings_path: Path = DEFAULT_SETTINGS_PATH,
     repo: Path = Path(),
     clock: Callable[[], datetime] | None = None,
-    ignore_window: bool = False,
 ) -> tuple[list[date], bool]:
     """Run every due report that is ready. See module docstring.
 
@@ -86,17 +81,7 @@ def daily(
     now = clock() if clock is not None else utc_now()
     local = local_time(now, settings)
     local_today = local.date()
-    if not ignore_window and not in_window(now, settings):
-        LOG.info(
-            "before the publishing window (%s %s, opens %s): nothing to do",
-            local.isoformat(timespec="seconds"),
-            settings.pipeline.timezone,
-            settings.pipeline.window_start_local.isoformat(timespec="minutes"),
-        )
-        return [], True
-    if not TARGET.is_business_day(local_today):
-        LOG.info("%s is not a TARGET business day: nothing to do", local_today)
-        return [], True
+    LOG.info("daily run at %s %s", local.isoformat(timespec="seconds"), settings.pipeline.timezone)
     book = load_book(book_path)
     due = due_dates(book.trade_date, local_today, settings.pipeline.output_dir)
     if not due:

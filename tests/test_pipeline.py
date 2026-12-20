@@ -8,9 +8,8 @@ import json
 import logging
 import shutil
 import time
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pandas as pd
 import pytest
@@ -20,7 +19,7 @@ from typer.testing import CliRunner
 
 from minibook import cli, pipeline
 from minibook.config.settings import Settings
-from minibook.daily import daily, due_dates, in_window, is_ready
+from minibook.daily import daily, due_dates, is_ready, local_time
 from minibook.data.cache import RawStore
 from minibook.data.fixings import FixingStore
 from minibook.data.replay import FixtureClient
@@ -119,33 +118,30 @@ def test_run_refuses_bad_dates_and_missing_assumptions(
         run(date(2026, 11, 4), s, no_div)
 
 
-def test_daily_catches_up_then_waits_for_the_ecb(env: tuple[Settings, Path]) -> None:
+def test_daily_catches_up_then_waits_for_the_ecb(
+    env: tuple[Settings, Path], caplog: pytest.LogCaptureFixture
+) -> None:
     s, book = env
     client = FixtureClient(HTTP_FIXTURES)  # incremental URLs are not recorded: fetch fails,
     history = lambda t, a, b: pd.DataFrame({"Close": []})  # noqa: E731  # the store is used
-    # Mon 9 Nov 2026 13:30 CET: due 3-6 Nov, ECB curves stored up to 6 Nov -> all produced.
-    mon = lambda: datetime(2026, 11, 9, 12, 30, tzinfo=UTC)  # noqa: E731
+    caplog.set_level(logging.INFO, logger="minibook.daily")
+    # Mon 9 Nov 2026 01:30 CET, a time the former 13:00 gate skipped (ADR-030): due 3-6 Nov,
+    # ECB curves stored up to 6 Nov -> all produced.
+    mon = lambda: datetime(2026, 11, 9, 0, 30, tzinfo=UTC)  # noqa: E731
     done, ready = daily(s, book, client, history, clock=mon)
     assert done == [date(2026, 11, d) for d in (3, 4, 5, 6)] and ready
+    # The log shows Berlin time with its offset, not UTC labelled "local".
+    assert "daily run at 2026-11-09T01:30:00+01:00 Europe/Berlin" in caplog.text
     assert daily(s, book, client, history, clock=mon) == ([], True)  # nothing left
-    # Tue 10 Nov: 9 Nov is due, but no ECB curve for it -> wait (exit code 75 in the CLI).
-    tue = lambda: datetime(2026, 11, 10, 12, 30, tzinfo=UTC)  # noqa: E731
+    # Tue 10 Nov 07:00 CET: 9 Nov is due, but no ECB curve for it -> wait (exit 75 in the CLI).
+    tue = lambda: datetime(2026, 11, 10, 6, tzinfo=UTC)  # noqa: E731
     assert daily(s, book, client, history, clock=tue) == ([], False)
-    # Outside the window, or on a non-TARGET day: nothing to do.
-    assert daily(s, book, client, history, clock=lambda: datetime(2026, 11, 10, 6, tzinfo=UTC)) == (
-        [],
-        True,
-    )
-    assert daily(
-        s, book, client, history, clock=lambda: datetime(2026, 12, 25, 12, tzinfo=UTC)
-    ) == ([], True)
+    # A late run on a non-TARGET day (Fri 25 Dec) also acts: still waiting for 9 Nov.
+    xmas = lambda: datetime(2026, 12, 25, 12, tzinfo=UTC)  # noqa: E731
+    assert daily(s, book, client, history, clock=xmas) == ([], False)
 
 
 def test_schedule_helpers(settings: Settings, market_store: RawStore, tmp_path: Path) -> None:
-    # 12:30 UTC is 13:30 CET in November; 11:30 UTC is 13:30 CEST in July.
-    assert in_window(datetime(2026, 11, 9, 12, 30, tzinfo=UTC), settings)
-    assert not in_window(datetime(2026, 11, 9, 11, 30, tzinfo=UTC), settings)
-    assert in_window(datetime(2026, 7, 6, 11, 30, tzinfo=UTC), settings)
     assert due_dates(TRADE, date(2026, 11, 5), tmp_path) == [date(2026, 11, 3), date(2026, 11, 4)]
     (tmp_path / "2026-11-03").mkdir()
     (tmp_path / "2026-11-03" / "report.pdf").write_bytes(b"%PDF")
@@ -206,58 +202,28 @@ def _cron_triggers(day: date) -> list[datetime]:
     ]
 
 
-@pytest.mark.parametrize("day", [date(2026, 11, 9), date(2026, 7, 6)])  # CET, CEST
-def test_cron_and_window_admit_the_same_triggers_in_both_seasons(
-    settings: Settings, day: date
-) -> None:
-    triggers = _cron_triggers(day)
-    assert all(t.minute not in (0, 1, 2, 3, 4, 5) for t in triggers)  # off the top of the hour
-    local = {
-        t.astimezone(ZoneInfo(settings.pipeline.timezone)).strftime("%H:%M"): in_window(t, settings)
-        for t in triggers
-    }
-    # Every trigger from 13:17 to 18:47 Europe/Berlin runs, whatever the season (sets: the
-    # order of the minutes in the cron line does not matter); nothing before 13:00 runs.
-    wanted = {f"{h:02d}:{m}" for h in range(13, 19) for m in ("17", "47")}
-    assert wanted <= {hm for hm, ok in local.items() if ok}
-    assert min(hm for hm, ok in local.items() if ok) == "13:17"
-    assert all(not ok for hm, ok in local.items() if hm < "13:00")
+def test_cron_triggers_are_weekday_and_off_the_top_of_the_hour() -> None:
+    triggers = _cron_triggers(date(2026, 11, 9))
+    assert triggers  # the workflow still has a schedule
+    assert all(t.minute not in (0, 1, 2, 3, 4, 5) for t in triggers)
 
 
 @pytest.mark.parametrize("system_tz", ["UTC", "America/New_York"])
-def test_window_uses_berlin_time_whatever_the_system_timezone(
-    settings: Settings,
-    system_tz: str,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    tmp_path: Path,
+def test_local_date_is_berlin_whatever_the_system_timezone(
+    settings: Settings, system_tz: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """GitHub runners use TZ=UTC; the window must still be read in Europe/Berlin."""
+    """GitHub runners use TZ=UTC; "today" must still be the Europe/Berlin date."""
     monkeypatch.setenv("TZ", system_tz)
     time.tzset()
     try:
-        # 12:50 UTC on Mon 16 Nov 2026 is 13:50 CET: open. Read as UTC it would be closed.
-        assert in_window(datetime(2026, 11, 16, 12, 50, tzinfo=UTC), settings)
-        # 11:50 UTC is 12:50 CET: closed. Read as UTC wall time it would also be closed;
-        # 12:10 UTC (13:10 CET) is open, though "12:10" alone is before 13:00.
-        assert not in_window(datetime(2026, 11, 16, 11, 50, tzinfo=UTC), settings)
-        assert in_window(datetime(2026, 11, 16, 12, 10, tzinfo=UTC), settings)
-        # No upper bound: the first cron run, started 3.5-4 h late at 21:27 UTC on
-        # Fri 13 Nov 2026 (22:27 CET), is admitted now.
-        assert in_window(datetime(2026, 11, 13, 21, 27, 42, tzinfo=UTC), settings)
+        # 23:30 UTC on Mon 16 Nov 2026 is 00:30 CET on Tue 17 Nov.
+        late = local_time(datetime(2026, 11, 16, 23, 30, tzinfo=UTC), settings)
+        assert late.date() == date(2026, 11, 17) and late.utcoffset() == timedelta(hours=1)
+        # 22:30 UTC on Mon 6 Jul 2026 is 00:30 CEST on Tue 7 Jul.
+        summer = local_time(datetime(2026, 7, 6, 22, 30, tzinfo=UTC), settings)
+        assert summer.date() == date(2026, 7, 7) and summer.utcoffset() == timedelta(hours=2)
         with pytest.raises(ValueError, match="naive datetime"):
-            in_window(datetime(2026, 11, 16, 12, 50), settings)
-        # The log shows Berlin time with its offset, not UTC labelled "local".
-        caplog.set_level(logging.INFO, logger="minibook.daily")
-        early = datetime(2026, 11, 16, 11, 50, tzinfo=UTC)
-        assert daily(
-            settings,
-            tmp_path / "unused.yaml",
-            None,
-            None,
-            clock=lambda: early,  # type: ignore[arg-type]
-        ) == ([], True)
-        assert "2026-11-16T12:50:00+01:00 Europe/Berlin, opens 13:00" in caplog.text
+            local_time(datetime(2026, 11, 16, 12, 50), settings)
     finally:
         monkeypatch.undo()
         time.tzset()

@@ -489,7 +489,8 @@ in the report with VaR/ES with and without it, and detect such days automaticall
 - **Schedule** (`.github/workflows/daily.yml`; owner, 2026-11-13): UTC triggers at :17 and
   :47 past each hour from 11 to 17, Mon–Fri. They are off the top of the hour because GitHub
   may delay or drop scheduled runs there: the earlier hourly :05 triggers never fired on
-  their first day. `minibook daily` acts on TARGET days from 13:00 Europe/Berlin on
+  their first day. *(Window superseded by ADR-030 on 2026-12-20: no time or weekday
+  gate.)* `minibook daily` acts on TARGET days from 13:00 Europe/Berlin on
   (CET/CEST handled by zoneinfo, independent of the runner's system timezone, tested with
   TZ=UTC), so every trigger from 13:17 to 18:47 local runs in both seasons (tested against
   the workflow's cron line). **No upper bound** (owner, 2026-11-14): the first cron-triggered
@@ -560,3 +561,26 @@ its dead URL.
 30 Nov with a logged forward-fill of the USD curve, then stopped at 1 Dec (latest Treasury
 observation 4 days old) and committed nothing. The next run refetches the real 30 Nov to
 2 Dec rows, so no report uses filled USD data.
+
+## ADR-030: No time-of-day or weekday gate in the daily job (2026-12-20)
+
+**Context.** From 30 Nov 2026, GitHub started the scheduled runs 10–20 h after their
+trigger, once a day. Of the 17 runs #14-#30 (30 Nov to 18 Dec), 9 started between 01:05 and
+10:02 Berlin and were skipped by the 13:00 lower bound (ADR-027) although the ECB curves
+they needed were out. Run #23 (Friday's cron) started on Saturday 12 Dec, where the
+non-TARGET-day gate would also have stopped it. Reports for 8–15 Dec were published only on
+16 Dec, up to 8 days late.
+
+**Decision** (owner delegated the choice, 2026-12-20). `minibook daily` acts whenever it is
+triggered: no time-of-day window, no weekday or TARGET-day check on the run date.
+Correctness never depended on the clock:
+- a report for D is produced only once the ECB curve for D is stored, or a later curve
+  shows the ECB skipped D (ADR-007); otherwise exit 75;
+- the current session's equity bar is always dropped (ADR-003), and a day is never redone;
+- "today" is the Europe/Berlin date, whatever the runner's timezone (tested).
+The cron line is unchanged (owner's account, decision 24). `--ignore-window` is accepted
+and ignored, because the workflow's manual-dispatch call still passes it.
+
+**Consequence.** A late run at any hour publishes every report whose curve is out. A run
+before ~12:00 Berlin on D+1 publishes up to D−1 and exits 75 for D. Supersedes the
+window part of ADR-027 and the 13:00 lower bound of decision 24.

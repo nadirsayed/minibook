@@ -200,13 +200,12 @@ class BacktestSettings(_Frozen):
 
 
 class PipelineSettings(_Frozen):
-    """Daily pipeline: output locations, incremental fetch, schedule window."""
+    """Daily pipeline: output locations, incremental fetch, local timezone."""
 
     output_dir: Path
     reports_dir: Path
     fetch_lookback_days: int = Field(ge=0)
     timezone: str
-    window_start_local: time  # earliest local time a run acts; no upper bound (ADR-027)
     not_ready_exit_code: int
 
 

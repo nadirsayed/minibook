@@ -180,6 +180,8 @@ Resume point for a new session. Updated after each milestone. Standing rules: CL
   the 13:00 lower bound although curves were out. Reports for 8-15 Dec were published only
   on 16 Dec (up to 8 days late), 4 and 7 Dec on 8 Dec. Owner decision on removing the lower
   bound (decision 24) is still open; the 3 Dec question was never answered.
+  **Decided (owner delegated, 2026-12-20): gate removed (ADR-030, decision 26).** Partial
+  commits after a mid-run failure stay as they are (the next run rebuilds the dates).
 - **Manual run, 2026-11-13 17:31 UTC** (workflow_dispatch, owner-approved, NOT the
   unattended proof): [run 43473649607](https://github.com/nadirsayed/minibook/actions/runs/43473649607)
   produced 2026-11-12 (`produced: ['2026-11-12']`, 5.6 s) and the bot committed it

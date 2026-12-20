@@ -172,17 +172,21 @@ def backfill(
 def daily_cmd(
     settings_path: Annotated[Path, typer.Option("--settings")] = DEFAULT_SETTINGS_PATH,
     book_path: Annotated[Path, typer.Option("--book")] = DEFAULT_BOOK_PATH,
-    ignore_window: Annotated[bool, typer.Option("--ignore-window")] = False,
+    ignore_window: Annotated[
+        bool, typer.Option("--ignore-window", help="No effect since ADR-030 (no time gate).")
+    ] = False,
 ) -> None:
     """Scheduled job: fetch, then produce every due report whose ECB curve is published.
+
+    ``--ignore-window`` is accepted and ignored: the job has no time gate since ADR-030, and
+    the workflow's manual-dispatch call still passes it.
 
     Exit status ``pipeline.not_ready_exit_code`` (75) when a due report must wait for the
     ECB; the workflow treats it as "retry at the next trigger", not as a failure.
     """
     s = load_settings(settings_path)
-    done, ready = daily(
-        s, book_path, make_client(s), EQUITY_HISTORY, settings_path, ignore_window=ignore_window
-    )
+    del ignore_window  # accepted for compatibility, see docstring
+    done, ready = daily(s, book_path, make_client(s), EQUITY_HISTORY, settings_path)
     LOG.info("produced: %s", [str(d) for d in done] or "nothing")
     if not ready:
         raise typer.Exit(code=s.pipeline.not_ready_exit_code)
