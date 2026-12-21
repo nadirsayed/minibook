@@ -1,0 +1,21 @@
+{
+  "as_of": "2026-12-18",
+  "backtest_status": "insufficient observations (N = 33)",
+  "breaches": [],
+  "config_hash": "36edca8f373b7b900c49a489208176a181b0ccd3a9206e1dd1c2b42638417570",
+  "data_first_fetched_utc": {
+    "ecb/fx": "2026-12-18T16:47:21.978023+00:00",
+    "ecb/yield_curve": "2026-12-21T20:15:31.400495+00:00",
+    "equities/index_close": "2026-12-21T20:16:08.358010+00:00",
+    "mof/jgb_cm": "2026-12-21T20:16:06.909038+00:00",
+    "treasury/par_curve": "2026-12-21T20:15:58.071377+00:00"
+  },
+  "forward_fills": [],
+  "git_sha": "95f81da20ea2e6f84acc85ce6c68997bc55057d2",
+  "minibook_version": "1.0.1",
+  "previous": "2026-12-17",
+  "quality_flags": [],
+  "retrospective_fetch": false,
+  "run_at_utc": "2026-12-21T20:16:08.404289+00:00",
+  "run_seconds": 5.85
+}
